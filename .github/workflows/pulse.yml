@@ -1,0 +1,42 @@
+name: Health Pulse page
+
+# Builds the Health Pulse dashboard from the private sheet feed and publishes it
+# encrypted (branch pulse-data). Secret needed: PULSE_SECRETS.
+on:
+  schedule:
+    - cron: "*/10 10-14 * * *"   # mornings 4-8 AM Central: every 10 minutes
+    - cron: "7,37 0-9,15-23 * * *" # rest of the day: every 30 minutes
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pulse
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: America/Chicago
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: Build and encrypt the page
+        env:
+          PULSE_SECRETS: ${{ secrets.PULSE_SECRETS }}
+        run: python pulse/make_page.py
+      - name: Publish (single commit on pulse-data)
+        run: |
+          cd pulse/out
+          git init -q -b pulse-data
+          git config user.name "health-pulse-bot"
+          git config user.email "health-pulse-bot@users.noreply.github.com"
+          git add health.enc
+          git commit -q -m "Health Pulse page $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pulse-data

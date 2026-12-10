@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1412">
+<meta name="robots" content="noindex, nofollow">
+<title>Health Pulse</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1412; color: #e8ede9;
+    font-family: ui-sans-serif, system-ui, sans-serif; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  .msg { padding: 32px 20px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<script>
+// Health Pulse viewer. The page itself is published encrypted; this public file shows nothing
+// without your private key. The key lives only in the link after "#" (never sent to any
+// server) and in this device's storage.
+(function () {
+  var DATA = "https://raw.githubusercontent.com/DSchexy/fitbit-sync/pulse-data/health.enc";
+  var key = (location.hash || "").replace(/^#/, "");
+  try {
+    if (key) { localStorage.setItem("healthPulseKey", key); }
+    else { key = localStorage.getItem("healthPulseKey") || ""; }
+  } catch (e) {}
+  var m = key.match(/[0-9a-f]{64}/);
+  key = m ? m[0] : "";
+  function say(html) { document.body.innerHTML = '<div class="msg">' + html + '</div>'; }
+  if (!key) {
+    say('<p>This page needs your private Health Pulse link.</p>' +
+      '<p>Paste the whole link here, once. This device will remember it.</p>' +
+      '<input id="k" type="text" autocomplete="off" placeholder="Paste the link here" ' +
+      'style="width:100%;box-sizing:border-box;padding:12px;font-size:16px;border-radius:8px;border:1px solid #3a463f;background:#18201c;color:#e8ede9">' +
+      '<button id="go" style="margin-top:12px;padding:12px 20px;font-size:16px;border-radius:8px;border:0;background:#5fd38d;color:#0f1412">Save</button>' +
+      '<p id="err" style="color:#f0a46a"></p>');
+    document.getElementById("go").onclick = function () {
+      var v = (document.getElementById("k").value || "").match(/[0-9a-f]{64}/);
+      if (!v) { document.getElementById("err").textContent = "That doesn't look like the Health Pulse link. Copy the whole link, including the part after #."; return; }
+      try { localStorage.setItem("healthPulseKey", v[0]); } catch (e) {}
+      location.replace(location.pathname + "#" + v[0]);
+      location.reload();
+    };
+    return;
+  }
+  var frame = document.createElement("iframe");
+  frame.title = "Health Pulse";
+  document.body.appendChild(frame);
+  function hex(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+  async function load() {
+    try {
+      var r = await fetch(DATA + "?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error("fetch " + r.status);
+      var raw = Uint8Array.from(atob((await r.text()).trim()), function (c) { return c.charCodeAt(0); });
+      var k = await crypto.subtle.importKey("raw", hex(key), "AES-GCM", false, ["decrypt"]);
+      var plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, k, raw.slice(12));
+      frame.srcdoc = new TextDecoder().decode(plain);
+    } catch (e) {
+      if (!frame.srcdoc) {
+        say("<p>Couldn't open the page. Either the key in this link is wrong or the page hasn't been published yet.</p>" +
+            '<p><button onclick="location.reload()" style="padding:10px 16px;font-size:16px">Try again</button></p>');
+      }
+    }
+  }
+  load();
+  setInterval(load, 10 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
