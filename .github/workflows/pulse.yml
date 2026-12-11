@@ -4,8 +4,9 @@ name: Health Pulse page
 # encrypted (branch pulse-data). Secret needed: PULSE_SECRETS.
 on:
   schedule:
-    - cron: "*/10 10-14 * * *"   # mornings 4-8 AM Central: every 10 minutes
-    - cron: "7,37 0-9,15-23 * * *" # rest of the day: every 30 minutes
+    # Backup only. The real schedule is the Apps Script timer (Dispatch.gs, every 30 min),
+    # because GitHub skipped most scheduled runs.
+    - cron: "41 11 * * *"
   workflow_dispatch: {}
 
 permissions:
