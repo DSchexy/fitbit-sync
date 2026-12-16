@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -33,8 +34,17 @@ def main():
     try:
         url = sec["url"] + "?" + urllib.parse.urlencode({"token": sec["token"]})
         req = urllib.request.Request(url, headers={"User-Agent": "health-pulse"})
-        with urllib.request.urlopen(req, timeout=90) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        data = None
+        for attempt in range(3):  # the Apps Script feed occasionally times out; retry before giving up
+            try:
+                with urllib.request.urlopen(req, timeout=75) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                break
+            except Exception as e:
+                print("feed attempt %d failed: %s" % (attempt + 1, type(e).__name__))
+                if attempt == 2:
+                    raise
+                time.sleep(10)
         if data.get("error"):
             raise RuntimeError("web app said: %s" % data["error"])
         if not data.get("daily"):
